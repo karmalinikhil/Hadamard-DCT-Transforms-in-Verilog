@@ -68,7 +68,7 @@ module DCT_source(
     parameter READ_RAM    = 2'b10;
 
     // Generating pulse_1 for write enable
-    always @(posedge clk or negedge rst_n) begin
+    always @(posedge clk or negedge rst_n) begin /* human input gen*/
         if (~rst_n) begin
             d1 <= 0;
             d2 <= 0;
@@ -80,7 +80,7 @@ module DCT_source(
         end
     end
 
-always @(posedge clk or negedge rst_n) begin
+    always @(posedge clk or negedge rst_n) begin /* to manage reading ram*/
         if (!rst_n) begin
           read_addr<=1'b0;
           end else begin 
@@ -104,7 +104,7 @@ always @(posedge clk or negedge rst_n) begin
         
 
     // State machine for processing data
-    always @(posedge clk or negedge rst_n) begin
+    always @(posedge clk or negedge rst_n) begin /* reset all at idle*/
         if (!rst_n) begin
             state <= IDLE;
             ren <= 1'b0;
@@ -123,16 +123,16 @@ always @(posedge clk or negedge rst_n) begin
             case (state)
                 IDLE: begin
                     if (full) begin
-                        state <= READ_FIFO_0;
+                        state <= READ_FIFO_0;  /* start reading the fifo when full*/
                         ren <= 1'b1;
                     end
                 end
 
                 READ_FIFO_0: begin
-                    if (state_cnt == 5'd16) begin 
+                    if (state_cnt == 5'd16) begin /* start reading the ram when all the elements have have been processed and stored in ram */
                         state <= READ_RAM;
                     end else begin 
-                        state <= READ_FIFO_0;
+                        state <= READ_FIFO_0; /* else keep reading */
                         
                     end 
                     if (!empty) begin
@@ -142,9 +142,9 @@ always @(posedge clk or negedge rst_n) begin
                         s_axis_a_tvalid <= 1'b1;
                         case (mult_cnt) 
                             4'd0 : begin 
-                                mult_B <= 14'b00001000000000;
+                                mult_B <= 14'b00001000000000; /* assign dct coefficients to the 2nd input of the multiplier */
                                 s_axis_a_tvalid <= 1'b1;
-                                ram_in <= mult_out;
+                                ram_in <= mult_out;            /* here ram_in is not used, mult_out is directly sent to the ram */
                                 state_cnt <= state_cnt + 1;
                                 mult_cnt <= mult_cnt + 1;
                           //      ram_addr <= ram_addr + 1;
@@ -171,7 +171,7 @@ always @(posedge clk or negedge rst_n) begin
                                 s_axis_a_tvalid <= 1'b1;
                                 ram_in <= mult_out;
                                 state_cnt <= state_cnt + 1;
-                                mult_cnt <= mult_cnt + 1;
+                                mult_cnt <= mult_cnt + 1;    /* first 4 elements proccessed and 1st dct element computed and stored in ram */
                              //   ram_addr <= ram_addr + 1;
                                // read_addr<=read_addr+4;
                             end 
@@ -205,7 +205,7 @@ always @(posedge clk or negedge rst_n) begin
                                ram_in <= mult_out;
                                 state_cnt <= state_cnt + 1;
                                 mult_cnt <= mult_cnt + 1;
-                            //    ram_addr <= ram_addr + 1;
+                            //    ram_addr <= ram_addr + 1; /*next 4 done*/
                             end 
                             4'd8 : begin 
                                 mult_B <= 14'b00001000000000;
@@ -237,7 +237,7 @@ always @(posedge clk or negedge rst_n) begin
                                 ram_in <= mult_out;
                                 state_cnt <= state_cnt + 1;
                                 mult_cnt <= mult_cnt + 1;
-                            //    ram_addr <= ram_addr + 1;
+                            //    ram_addr <= ram_addr + 1;  /*next 4 done */
                             end 
                             4'd12 : begin 
                                 mult_B <= 14'b00000100010101;
@@ -269,12 +269,12 @@ always @(posedge clk or negedge rst_n) begin
                                ram_in <= mult_out;
                                 state_cnt <= state_cnt + 1;
                                 mult_cnt <= mult_cnt + 1;
-                           //     ram_addr <= ram_addr + 1;
+                           //     ram_addr <= ram_addr + 1;  /* all elements proccessed, result in ram*/
                             end 
                             
-                        READ_RAM : begin 
+                        READ_RAM : begin /* start reading ram now*/
                             CE<=1'b1;
-                            /*adder3_in1<=adder1_out;
+                            /*adder3_in1<=adder1_out; 
                             adder3_in2<=adder2_out;*/
                             
                             end 
@@ -288,7 +288,7 @@ always @(posedge clk or negedge rst_n) begin
     
   reg [21:0] DCT2_out; // 25 bits for the sum
 always @(*) begin
-    DCT2_out = ram_out[23:0] + ram_out[47:24] + ram_out[71:48] + ram_out[95:72];
+    DCT2_out = ram_out[23:0] + ram_out[47:24] + ram_out[71:48] + ram_out[95:72]; /*/*each mult_out is 24 bits, so 1st dct element which is the result of 4 such computations making it 96 bits, added by splicing the packed 96 bits stored in ram in the read fifo state*/
 end
 
     
@@ -314,7 +314,7 @@ end
         
         
         
-          
+          /* to manage writing to ram*/
   always @(posedge clk or negedge rst_n) begin
         if (!rst_n) begin
         ram_write<=1'b0;
@@ -370,7 +370,7 @@ end
         .P(mult_out)
     );
 
-    // Floating-point unit instance
+    // Floating-point unit instance /* the design currently uses fixed point arthmatic so floating point block is not used right now*/
     floating_point_0 fl1 (
         .aclk(clk),
         .s_axis_a_tdata(mult_out),
