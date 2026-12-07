@@ -89,7 +89,7 @@ module had_transform_source(
    
    
 
-    // Pulse generation for write enable (wen)
+    // Pulse generation for write enable (wen), to capture physical inputs
     always @(posedge clk or negedge rst_n) begin
         if (~rst_n) begin
             d1 <= 0;
@@ -115,7 +115,7 @@ module had_transform_source(
         end
     end*/
 
-    // State machine logic with IDLE and WRITE_FIFO_0 state added
+    // State machine logic with IDLE and WRITE_FIFO_0 state added, reset all variables 
     always @(posedge clk or negedge rst_n) begin
     //pulse_3<=1'b1;
         if (!rst_n) begin
@@ -141,7 +141,7 @@ module had_transform_source(
         end else begin
             case (state)
                 IDLE: begin
-                    if (full) begin
+                    if (full) begin   /* start the machine when the input fifo is full*/
                         state <= READ_FIFO_0;
                     end
                 end
@@ -151,19 +151,19 @@ module had_transform_source(
                         /*ram_write <= 1'b1;*/
                         read_fifo0 <= 1'b1;
                         ram_in <= dout;
-                        if (ram_addr_cnt>=2'd3) begin 
+                        if (ram_addr_cnt>=2'd3) begin /* to reset the cnt to store the next 4 bits*/
                             ram_addr <= ram_addr + 1;
                             end else begin
                             ram_addr<=2'd0;
                             ram_addr_cnt<= ram_addr_cnt +1; end 
                         state<=READ_FIFO_0;
-                    end else if (read_fifo0) begin
+                    end else if (read_fifo0) begin /* to capture the final fifo input bit*/
                        /* ram_write <= 1'b1;*/
                         ram_in <= dout;
                         ram_addr <= ram_addr + 1;
                         read_fifo0 <= 1'b0;
                       /*  ram_write <= 1'b0;*/
-                        state <= READ_RAM;
+                        state <= READ_RAM; /* start reading the ram now */
                     end else begin
                       /*  ram_write <= 1'b0;*/
                         state <= READ_RAM;
@@ -191,6 +191,7 @@ module had_transform_source(
                         ram_addr <= state_cnt*4;
                         fifo_2_wr_en <= 1'b1;
                        CE<=1'b1;*/
+                    /* now send the elements to the adders that is adder 01s A and B and adder 11s A and B*/
                                 add_in_A01<=ram_out[3:0];
                                 add_in_A02<=ram_out[7:4];
                                 add_in_A11<=ram_out[11:8];
@@ -201,8 +202,8 @@ module had_transform_source(
                             3'd0: begin
                                
                               /* if (CE==1'b1) begin */
-                                add_sub_1 <= 1'b0;
-                                delay <= 1'b1; 
+                                add_sub_1 <= 1'b0; /* give add command to the adders 01 and 11*/
+                                delay <= 1'b1;  /* delay the add or sub command for the 3rd adder, as it waits for the output from the previous adders*/
                                 add_sub_2 <= delay;
                                 
                                 
@@ -274,12 +275,12 @@ module had_transform_source(
         end
     end*/
     
-     always @(posedge clk or negedge rst_n) begin
+    always @(posedge clk or negedge rst_n) begin /* handles the ram write*/
      if (!rst_n) begin
         ram_write<=1'b0; end 
-     else if(ram_addr==4'b1111) begin 
+        else if(ram_addr==4'b1111) begin /* stop writing in ram if full*/
         ram_write<=1'b0;
-        end else if(!empty) begin
+        end else if(!empty) begin /*else keep writing*/
             ram_write<=1'b1;
             end 
             end 
