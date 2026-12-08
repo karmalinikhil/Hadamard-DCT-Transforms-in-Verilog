@@ -283,9 +283,9 @@ reg ram_addr_cnt_r3;
      
             state_cnt <= 5'd0;
             
-        end else begin
+        end else begin				/*Nested FSM, mult_state controls the row wise multiplication and state_r0 for the idle read fifo and ram cycles*/
           
-          case (mult_state) 
+          case (mult_state) 			
           	
           	r0_mult: begin 
           
@@ -298,7 +298,7 @@ reg ram_addr_cnt_r3;
                 end
 
                 READ_FIFO_0: begin
-                    if (state_cnt == 5'd16) begin 
+					if (state_cnt == 5'd16) begin /* when all the elements proccessed or 1st row calculated move to reading ram */
                         state_r0 <= READ_RAM;
                     end else begin 
                         state_r0 <= READ_FIFO_0;
@@ -441,7 +441,7 @@ reg ram_addr_cnt_r3;
                                 mult_state<=r1_mult;
                                 state_cnt<=0;
                                 fifo_22x4_r0_wen_delay<=1;
-                           //   ram_addr <= ram_addr + 1;
+                           //   ram_addr <= ram_addr + 1;     /*1st row has been calculated here*/
                             end 
                             
                         READ_RAM : begin 
@@ -455,7 +455,7 @@ reg ram_addr_cnt_r3;
             endcase 
         end 
         
-        r1_mult: begin 
+        r1_mult: begin /* same fsm repeates until all the rows are calculated */
           
             case (state_r1)
                 IDLE: begin
@@ -1103,10 +1103,10 @@ reg ram_addr_cnt_r3;
   
 always @(*) begin
 
-    DCT_r0_out = ram_out_r0[23:0] + ram_out_r0[47:24] + ram_out_r0[71:48] + ram_out_r0[95:72];
-    DCT_r1_out = ram_out_r1[23:0] + ram_out_r1[47:24] + ram_out_r1[71:48] + ram_out_r1[95:72];
-    DCT_r2_out = ram_out_r2[23:0] + ram_out_r2[47:24] + ram_out_r2[71:48] + ram_out_r2[95:72];
-    DCT_r3_out = ram_out_r3[23:0] + ram_out_r3[47:24] + ram_out_r3[71:48] + ram_out_r3[95:72];
+	DCT_r0_out = ram_out_r0[23:0] + ram_out_r0[47:24] + ram_out_r0[71:48] + ram_out_r0[95:72];  /* compute the 1st row here element by element */
+	DCT_r1_out = ram_out_r1[23:0] + ram_out_r1[47:24] + ram_out_r1[71:48] + ram_out_r1[95:72];  /*2nd*/
+	DCT_r2_out = ram_out_r2[23:0] + ram_out_r2[47:24] + ram_out_r2[71:48] + ram_out_r2[95:72];  /* 3rd*/
+	DCT_r3_out = ram_out_r3[23:0] + ram_out_r3[47:24] + ram_out_r3[71:48] + ram_out_r3[95:72];  /*4th*/
     
 end
 /*
@@ -1280,7 +1280,7 @@ end
         end 
         end 
         
-    custom_fifo_22x4 r0 (
+	custom_fifo_22x4 r0 (  /*1st fifo to store the results of 1st dct matrix row*/
     .clk(clk),
     .rst(rst_n),
     .wr_en(fifo_22x4_r0_wen),
@@ -1292,7 +1292,7 @@ end
 );
     
 
-    custom_fifo_22x4 r1 (
+	custom_fifo_22x4 r1 (    /* to store the 2nd row */
     .clk(clk),
     .rst(rst_n),
     .wr_en(fifo_22x4_r1_wen),
@@ -1303,7 +1303,7 @@ end
     .empty(fifo_22x4_r1_empty)
 );
 
-    custom_fifo_22x4 r2 (
+	custom_fifo_22x4 r2 (   /* to store the 3rd row */
     .clk(clk),
     .rst(rst_n),
     .wr_en(fifo_22x4_r2_wen),
@@ -1314,7 +1314,7 @@ end
     .empty(fifo_22x4_r2_empty)
 );
    
-    custom_fifo_22x4 r3 (
+	custom_fifo_22x4 r3 (   /* to store the 4th row */
     .clk(clk),
     .rst(rst_n),
     .wr_en(fifo_22x4_r3_wen),
@@ -1328,7 +1328,7 @@ end
         
         
         
-    custom_fifo_22x16 all (
+	custom_fifo_22x16 all (   /* holds all the rows of dct */
     .clk(clk),
     .rst(rst_n),
     .wr_en(fifo_22x16_wen),
@@ -1345,7 +1345,7 @@ end
     
 
     // FIFO instance
-    fifo_generator_r0 f0 (
+	fifo_generator_r0 f0 (    /* to store the 1st row of input */
         .clk(clk),
         .srst(!rst_n),
         .din(din0), 
@@ -1358,7 +1358,7 @@ end
     
     
     // FIFO instance
-    fifo_generator_r1 f1 (
+	fifo_generator_r1 f1 (  /* to store the 2nd row of input */
         .clk(clk),
         .srst(!rst_n),
         .din(din1), 
@@ -1370,7 +1370,7 @@ end
     );
     
     // FIFO instance
-    fifo_generator_r2 f2 (
+	fifo_generator_r2 f2 (	/* to store the 3rd row of input */
         .clk(clk),
         .srst(!rst_n),
         .din(din2), 
@@ -1382,7 +1382,7 @@ end
     );
     
     // FIFO instance
-    fifo_generator_r3 f3 (
+	fifo_generator_r3 f3 (	/* to store the 4th row of input */
         .clk(clk),
         .srst(!rst_n),
         .din(din3), 
@@ -1394,7 +1394,7 @@ end
     );
 
     // Multiplier instance
-    mult_gen_r0 m0 (
+	mult_gen_r0 m0 (    /*Mult blocks that were used to multiply*/
         .A(mult_B), 
         .B(fifo_r0_out), 
         .CLK(clk), 
@@ -1427,7 +1427,7 @@ end
         .P(mult_r3_out)
         );
 
-    // custom ram
+    // custom ram     /* rams that were used to store the 1 2 3 4 rows of the dct */
     custom_ram c0(
     .clk(clk),
     .rst_n(rst_n),
