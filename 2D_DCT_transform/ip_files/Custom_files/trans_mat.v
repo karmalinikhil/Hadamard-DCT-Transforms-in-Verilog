@@ -34,7 +34,7 @@ module trans_mat(
     output reg [21:0] col_out3
 );
 
-    reg [21:0] matrix[3:0][3:0]; // 4x4 matrix storage
+    reg [21:0] matrix[3:0][3:0]; // 4x4 matrix storage, matrix [row][column]    
     reg [21:0] transposed[3:0][3:0]; // Transposed matrix storage
     reg [1:0] row_count = 0;
     reg [1:0] col_count = 0;
@@ -49,7 +49,7 @@ module trans_mat(
             repeat_count <= 0;
             valid_out <= 0;
         end 
-        else if (valid_in && !data_ready) begin
+        else if (valid_in && !data_ready) begin //module ready and module not in output state
             // Store incoming column into the matrix
             matrix[col_count][0] <= col_in0;
             matrix[col_count][1] <= col_in1;
@@ -57,7 +57,7 @@ module trans_mat(
             matrix[col_count][3] <= col_in3;
 
             // Update column counter
-            if (col_count == 3) begin
+            if (col_count == 3) begin // to start the transpose only when the intial matrix is fully ready
                 col_count <= 0;
                 data_ready <= 1; // Matrix is fully received
                 
@@ -85,7 +85,7 @@ module trans_mat(
                 col_count <= col_count + 1;
             end
         end
-        else if (data_ready && repeat_count < 4) begin
+        else if (data_ready && repeat_count < 4) begin // sends the output out 4 times, required for the later design
             // Send transposed matrix column by column
             valid_out <= 1;
             col_out0 <= transposed[row_count][0];
